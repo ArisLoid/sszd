@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>安全搜索引擎</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .search-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .search-box {
+            transition: all 0.3s ease;
+        }
+        
+        .search-box:focus-within {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .result-card {
+            transition: all 0.3s ease;
+        }
+        
+        .result-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .badge {
+            transition: all 0.2s ease;
+        }
+        
+        .badge:hover {
+            transform: scale(1.05);
+        }
+        
+        .loading-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="search-container">
+    <div class="container mx-auto px-4 py-12">
+        <!-- 页面标题 -->
+        <div class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
+                🔍 安全搜索引擎
+            </h1>
+            <p class="text-xl text-indigo-100">
+                安全搜索，智能识别，为您的网络安全保驾护航
+            </p>
+        </div>
+        
+        <!-- 搜索区域 -->
+        <div class="max-w-2xl mx-auto mb-12">
+            <div class="search-box bg-white rounded-2xl shadow-2xl p-6">
+                <div class="flex flex-col md:flex-row gap-4">
+                    <div class="flex-1">
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="请输入搜索关键词..."
+                            class="w-full px-5 py-4 border-2 border-gray-200 rounded-xl text-lg focus:outline-none focus:border-indigo-500 transition-all"
+                        >
+                    </div>
+                    <button 
+                        id="searchButton" 
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-4 px-8 rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
+                    >
+                        <span>搜索</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </div>
+                
+                <!-- 搜索选项 -->
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <span class="text-gray-600 font-medium">安全级别:</span>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="securityLevel" value="high" checked class="form-radio text-indigo-600">
+                        <span class="ml-2 text-gray-700">高安全</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="securityLevel" value="medium" class="form-radio text-indigo-600">
+                        <span class="ml-2 text-gray-700">中等安全</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="securityLevel" value="low" class="form-radio text-indigo-600">
+                        <span class="ml-2 text-gray-700">低安全</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 加载状态 -->
+        <div id="loadingState" class="hidden max-w-2xl mx-auto mb-8">
+            <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+                <div class="inline-block mb-4">
+                    <div class="loading-spinner mx-auto"></div>
+                </div>
+                <p class="text-gray-600">正在搜索中，请稍候...</p>
+            </div>
+        </div>
+        
+        <!-- 搜索结果区域 -->
+        <div id="searchResults" class="max-w-3xl mx-auto">
+            <!-- 结果将在这里显示 -->
+        </div>
+        
+        <!-- 页脚 -->
+        <div class="text-center mt-16 text-indigo-100">
+            <p class="text-sm">安全搜索引擎 - 保护您的网络安全</p>
+            <p class="text-xs mt-2 opacity-75">© 2026 安全搜索技术团队</p>
+        </div>
+    </div>
+
+    <script>
+        // 模拟的已知安全和不安全网站数据库
+        const safeDomains = [
+            'baidu.com', 'qq.com', 'taobao.com', 'tmall.com', 'jd.com',
+            'google.com', 'youtube.com', 'twitter.com', 'facebook.com', 'instagram.com',
+            'weibo.com', 'zhihu.com', 'bilibili.com', 'douyin.com', 'xiaohongshu.com',
+            'amazon.com', 'ebay.com', 'wikipedia.org', 'github.com', 'stackoverflow.com',
+            'microsoft.com', 'apple.com', 'netflix.com', 'spotify.com', 'linkedin.com'
+        ];
+        
+        const phishingDomains = [
+            '10086-cn.com', 'alibaba-login.com', 'taobao-check.com', 'icbc-login.com',
+            'ccb-secure.com', 'paypal-verification.com', 'amazon-verify.com',
+            'apple-id-verify.com', 'google-secure-login.com', 'facebook-login-check.com',
+            'bank-of-china-secure.com', 'icbc-secure-login.com', 'taobao-account-verification.com'
+        ];
+        
+        // 模拟的搜索结果数据
+        const mockSearchResults = {
+            '百度': [
+                { title: '百度一下，你就知道', url: 'https://www.baidu.com', description: '全球最大的中文搜索引擎，致力于让网民更便捷地获取信息，找到所求。', clicks: 15000000000, official: true },
+                { title: '百度百科', url: 'https://baike.baidu.com', description: '全球最大的中文百科全书，内容开放、自由的网络百科全书。', clicks: 5000000000, official: true },
+                { title: '百度贴吧', url: 'https://tieba.baidu.com', description: '全球最大的中文社区，兴趣相同的人聚集在这里，分享彼此的精彩。', clicks: 3000000000, official: true },
+                { title: '百度知道', url: 'https://zhidao.baidu.com', description: '全球最大的中文互动问答平台，有问题，搜一搜。', clicks: 4000000000, official: true }
+            ],
+            '淘宝': [
+                { title: '淘宝网 - 淘！我喜欢', url: 'https://www.taobao.com', description: '亚洲最大、最安全的网上交易平台，提供各类服饰、美容、家居、数码、话费/点卡充值等优质商品。', clicks: 8000000000, official: true },
+                { title: '天猫 - 理想生活上天猫', url: 'https://www.tmall.com', description: '天猫是阿里巴巴集团旗下的B2C电子商务平台，为消费者提供优质的品牌商品和服务。', clicks: 5000000000, official: true },
+                { title: '淘宝登录', url: 'https://login.taobao.com', description: '淘宝会员登录，安全便捷的登录方式，保护您的账户安全。', clicks: 2000000000, official: true },
+                { title: '淘宝网 - 购物指南', url: 'https://service.taobao.com', description: '淘宝客户服务中心，帮助您解决购物过程中的各种问题。', clicks: 1000000000, official: true }
+            ],
+            '银行': [
+                { title: '中国工商银行 - ICBC', url: 'https://www.icbc.com.cn', description: '中国工商银行全球官方网站，提供个人金融、企业金融、金融市场、电子银行等服务。', clicks: 5000000000, official: true },
+                { title: '中国建设银行', url: 'https://www.ccb.com', description: '中国建设银行官方网站，提供个人银行、企业银行、信用卡、贷款等多元化金融服务。', clicks: 3000000000, official: true },
+                { title: '中国工商银行 - 登录中心', url: 'http://www.10086-cn.com/icbc-login', description: '中国工商银行安全登录中心，请输入您的账号和密码进行登录。', clicks: 5000000, official: false },
+                { title: '中国银行', url: 'https://www.boc.cn', description: '中国银行是中国国际化和多元化程度最高的银行，为客户提供全面的金融服务。', clicks: 2000000000, official: true }
+            ],
+            '谷歌': [
+                { title: 'Google', url: 'https://www.google.com', description: '全球最大的搜索引擎，提供网页、图片、视频等多种搜索服务。', clicks: 20000000000, official: true },
+                { title: 'Google Chrome', url: 'https://www.google.com/chrome', description: 'Google Chrome 浏览器，快速、安全的网络浏览器。', clicks: 5000000000, official: true },
+                { title: 'Gmail', url: 'https://mail.google.com', description: 'Gmail 是 Google 推出的免费电子邮件服务。', clicks: 3000000000, official: true },
+                { title: 'Google Drive', url: 'https://drive.google.com', description: 'Google Drive 是 Google 提供的云存储服务。', clicks: 2000000000, official: true }
+            ]
+        };
+        
+        // 默认搜索结果
+        const defaultResults = [
+            { title: '搜索结果示例 - 官方网站', url: 'https://www.example.com', description: '这是一个官方网站示例，提供详细的产品介绍和服务信息。', clicks: 1000000000, official: true },
+            { title: '知名企业官方页面', url: 'https://www.company-official.com', description: '知名企业的官方网站，展示公司产品、服务和联系方式。', clicks: 500000000, official: true },
+            { title: '教育机构网站', url: 'https://www.education-institution.edu', description: '教育机构的官方网站，提供课程信息、招生信息等。', clicks: 300000000, official: true },
+            { title: '可疑网站 - 谨慎访问', url: 'http://www.suspicious-site-phishing.com/login', description: '此网站可能存在安全风险，请谨慎访问。', clicks: 100000, official: false }
+        ];
+        
+        // 获取域名
+        function getDomain(url) {
+            try {
+                const urlObj = new URL(url);
+                let domain = urlObj.hostname;
+                // 移除www.前缀
+                if (domain.startsWith('www.')) {
+                    domain = domain.substring(4);
+                }
+                return domain;
+            } catch (e) {
+                return url;
+            }
+        }
+        
+        // 检查网站安全性
+        function checkSiteSafety(url) {
+            const domain = getDomain(url);
+            
+            // 检查是否为钓鱼网站
+            for (const phishingDomain of phishingDomains) {
+                if (domain.includes(phishingDomain) || phishingDomain.includes(domain)) {
+                    return {
+                        isSafe: false,
+                        isPhishing: true,
+                        message: '⚠️ 高风险：此网站可能是钓鱼网站，请勿输入任何个人信息或密码！'
+                    };
+                }
+            }
+            
+            // 检查是否为已知安全域名
+            for (const safeDomain of safeDomains) {
+                if (domain === safeDomain || domain.endsWith('.' + safeDomain)) {
+                    return {
+                        isSafe: true,
+                        isPhishing: false,
+                        message: '✅ 安全：此网站为已知安全的官方网站。'
+                    };
+                }
+            }
+            
+            // 检查是否为HTTPS
+            if (url.startsWith('https://')) {
+                return {
+                    isSafe: true,
+                    isPhishing: false,
+                    message: '🔒 基本安全：此网站使用HTTPS加密，但请核实网站真实性。'
+                };
+            }
+            
+            // 默认情况
+            return {
+                isSafe: false,
+                isPhishing: false,
+                message: '⚠️ 未知风险：此网站安全性未知，请谨慎访问。'
+            };
+        }
+        
+        // 格式化点击量
+        function formatClicks(clicks) {
+            if (clicks >= 1000000000) {
+                return (clicks / 1000000000).toFixed(1) + ' 十亿';
+            } else if (clicks >= 1000000) {
+                return (clicks / 1000000).toFixed(1) + ' 百万';
+            } else if (clicks >= 1000) {
+                return (clicks / 1000).toFixed(1) + ' 千';
+            } else {
+                return clicks + ' 次';
+            }
+        }
+        
+        // 搜索功能
+        function performSearch() {
+            const searchTerm = document.getElementById('searchInput').value.trim();
+            if (!searchTerm) {
+                alert('请输入搜索关键词');
+                return;
+            }
+            
+            // 显示加载状态
+            document.getElementById('searchResults').innerHTML = '';
+            document.getElementById('loadingState').classList.remove('hidden');
+            
+            // 模拟搜索延迟
+            setTimeout(() => {
+                document.getElementById('loadingState').classList.add('hidden');
+                displaySearchResults(searchTerm);
+            }, 1500);
+        }
+        
+        // 显示搜索结果
+        function displaySearchResults(searchTerm) {
+            let results = [];
+            
+            // 查找匹配的搜索结果
+            for (const [key, value] of Object.entries(mockSearchResults)) {
+                if (searchTerm.includes(key) || key.includes(searchTerm)) {
+                    results = value;
+                    break;
+                }
+            }
+            
+            // 如果没有找到匹配的，使用默认结果
+            if (results.length === 0) {
+                results = defaultResults;
+            }
+            
+            // 按照点击量排序（最高的在前）
+            results.sort((a, b) => b.clicks - a.clicks);
+            
+            // 获取安全级别设置
+            const securityLevel = document.querySelector('input[name="securityLevel"]:checked').value;
+            
+            // 根据安全级别过滤结果
+            let filteredResults = results;
+            if (securityLevel === 'high') {
+                // 高安全级别：只显示官方和安全网站
+                filteredResults = results.filter(result => {
+                    const safety = checkSiteSafety(result.url);
+                    return result.official && safety.isSafe;
+                });
+            } else if (securityLevel === 'medium') {
+                // 中等安全级别：过滤掉明显的钓鱼网站
+                filteredResults = results.filter(result => {
+                    const safety = checkSiteSafety(result.url);
+                    return !safety.isPhishing;
+                });
+            }
+            
+            // 显示搜索结果
+            const resultsContainer = document.getElementById('searchResults');
+            
+            if (filteredResults.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="bg-white rounded-xl shadow-lg p-8 text-center fade-in">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <h3 class="text-xl font-semibold text-gray-700 mb-2">未找到安全的搜索结果</h3>
+                        <p class="text-gray-500">根据当前安全级别设置，没有找到符合条件的搜索结果。请尝试降低安全级别或更换搜索关键词。</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let resultsHTML = `
+                <div class="mb-6 bg-white rounded-xl shadow-lg p-6 fade-in">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-2">搜索结果</h2>
+                    <p class="text-gray-600">为您找到 <span class="font-bold text-indigo-600">${filteredResults.length}</span> 个相关结果（按点击量排序）</p>
+                </div>
+            `;
+            
+            filteredResults.forEach((result, index) => {
+                const safety = checkSiteSafety(result.url);
+                const domain = getDomain(result.url);
+                
+                // 确定安全状态样式
+                let safetyBadge = '';
+                let safetyClass = '';
+                
+                if (safety.isPhishing) {
+                    safetyBadge = '<span class="badge bg-red-100 text-red-800 text-sm font-semibold px-3 py-1 rounded-full">🚨 钓鱼网站</span>';
+                    safetyClass = 'border-2 border-red-200 bg-red-50';
+                } else if (safety.isSafe && result.official) {
+                    safetyBadge = '<span class="badge bg-green-100 text-green-800 text-sm font-semibold px-3 py-1 rounded-full">✅ 官方网站</span>';
+                    safetyClass = 'border-2 border-green-200';
+                } else if (safety.isSafe) {
+                    safetyBadge = '<span class="badge bg-blue-100 text-blue-800 text-sm font-semibold px-3 py-1 rounded-full">🔒 加密连接</span>';
+                    safetyClass = 'border-2 border-blue-200';
+                } else {
+                    safetyBadge = '<span class="badge bg-yellow-100 text-yellow-800 text-sm font-semibold px-3 py-1 rounded-full">⚠️ 未知风险</span>';
+                    safetyClass = 'border-2 border-yellow-200';
+                }
+                
+                // 延迟显示效果
+                const delay = index * 0.1;
+                
+                resultsHTML += `
+                    <div class="result-card bg-white rounded-xl shadow-lg p-6 mb-6 ${safetyClass} fade-in" style="animation-delay: ${delay}s">
+                        <div class="flex flex-col md:flex-row md:items-start gap-4">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-3 mb-2">
+                                    <h3 class="text-xl font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+                                        <a href="${result.url}" target="_blank" rel="noopener noreferrer">${result.title}</a>
+                                    </h3>
+                                    ${safetyBadge}
+                                </div>
+                                
+                                <div class="flex items-center gap-2 mb-3">
+                                    <span class="text-sm text-gray-500">📊 点击量: ${formatClicks(result.clicks)}</span>
+                                    ${result.official ? '<span class="text-sm text-green-600">🏛️ 官方认证</span>' : '<span class="text-sm text-gray-500">🏢 非官方</span>'}
+                                </div>
+                                
+                                <p class="text-gray-700 mb-4">${result.description}</p>
+                                
+                                <div class="flex items-center gap-3">
+                                    <a href="${result.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                            <path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z" />
+                                            <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z" />
+                                        </svg>
+                                        <span>直达链接</span>
+                                    </a>
+                                    <span class="text-sm text-gray-500 bg-gray-100 py-1 px-3 rounded-full">${domain}</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 安全提示 -->
+                        <div class="mt-4 p-3 rounded-lg ${safety.isPhishing ? 'bg-red-50 border border-red-200' : safety.isSafe && result.official ? 'bg-green-50 border border-green-200' : 'bg-yellow-50 border border-yellow-200'}">
+                            <p class="text-sm ${safety.isPhishing ? 'text-red-700' : safety.isSafe && result.official ? 'text-green-700' : 'text-yellow-700'}">
+                                <strong>安全提示:</strong> ${safety.message}
+                            </p>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            resultsContainer.innerHTML = resultsHTML;
+        }
+        
+        // 事件监听器
+        document.addEventListener('DOMContentLoaded', () => {
+            // 搜索按钮点击事件
+            document.getElementById('searchButton').addEventListener('click', performSearch);
+            
+            // 搜索输入框回车事件
+            document.getElementById('searchInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    performSearch();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
