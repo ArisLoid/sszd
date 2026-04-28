@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>安全搜索引擎</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .search-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .search-box {
+            transition: all 0.3s ease;
+        }
+        
+        .search-box:focus-within {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .result-card {
+            transition: all 0.3s ease;
+        }
+        
+        .result-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .badge {
+            transition: all 0.2s ease;
+        }
+        
+        .badge:hover {
+            transform: scale(1.05);
+        }
+        
+        .loading-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="search-container">
+    <div class="container mx-auto px-4 py-12">
+        <!-- 页面标题 -->
+        <div class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
+                🔍 安全搜索引擎
+            </h1>
+            <p class="text-xl text-indigo-100">
+                安全搜索，智能识别，为您的网络安全保驾护航
+            </p>
+        </div>
+        
+        <!-- 搜索区域 -->
+        <div class="max-w-2xl mx-auto mb-12">
+            <div class="search-box bg-white rounded-2xl shadow-2xl p-6">
+                <div class="flex flex-col md:flex-row gap-4">
+                    <div class="flex-1">
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="请输入搜索关键词..."
+                            class="w-full px-5 py-4 border-2 border-gray-200 rounded-xl text-lg focus:outline-none focus:border-indigo-500 transition-all"
+                        >
+                    </div>
+                    <button 
+                        id="searchButton" 
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-4 px-8 rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
+                    >
+                        <span>搜索</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </div>
+                
+                <!-- 搜索引擎选择 -->
+                <div class="mt-4 mb-2">
+                    <label class="text-gray-600 font-medium mr-3">搜索引擎:</label>
+                    <select id="searchEngine" class="border-2 border-gray-200 rounded-lg px-4 py-2 focus:outline-none focus:border-indigo-500 transition-all">
+                        <option value="mock">� 智能安全搜索 (推荐)</option>
+                        <option value="baidu">� 百度搜索</option>
+                        <option value="bing">🔎 必应搜索</option>
+                        <option value="google">🌐 谷歌搜索</option>
+                        <option value="sogou">� 搜狗搜索</option>
+                        <option value="360">� 360搜索</option>
+                    </select>
+                    <p class="text-xs text-gray-500 mt-2">💡 智能安全搜索会在本页显示结果，并自动标识官方网站和钓鱼网站</p>
+                </div>
+                
+                <!-- 搜索选项 -->
+                <div class="mt-2 flex flex-wrap gap-3">
+                    <span class="text-gray-600 font-medium">安全级别:</span>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="securityLevel" value="high" checked class="form-radio text-indigo-600">
+                        <span class="ml-2 text-gray-700">高安全</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="securityLevel" value="medium" class="form-radio text-indigo-600">
+                        <span class="ml-2 text-gray-700">中等安全</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="securityLevel" value="low" class="form-radio text-indigo-600">
+                        <span class="ml-2 text-gray-700">低安全</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 加载状态 -->
+        <div id="loadingState" class="hidden max-w-2xl mx-auto mb-8">
+            <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+                <div class="inline-block mb-4">
+                    <div class="loading-spinner mx-auto"></div>
+                </div>
+                <p class="text-gray-600">正在搜索中，请稍候...</p>
+            </div>
+        </div>
+        
+        <!-- 搜索结果区域 -->
+        <div id="searchResults" class="max-w-3xl mx-auto">
+            <!-- 结果将在这里显示 -->
+        </div>
+        
+        <!-- 页脚 -->
+        <div class="text-center mt-16 text-indigo-100">
+            <p class="text-sm">安全搜索引擎 - 保护您的网络安全</p>
+            <p class="text-xs mt-2 opacity-75">© 2026 安全搜索技术团队</p>
+        </div>
+    </div>
+
+    <script>
+        // 搜索引擎配置
+        const searchEngines = {
+            baidu: {
+                name: '百度',
+                url: 'https://www.baidu.com/s?wd={query}',
+                description: '全球最大的中文搜索引擎'
+            },
+            bing: {
+                name: '必应',
+                url: 'https://cn.bing.com/search?q={query}',
+                description: '微软提供的搜索引擎'
+            },
+            google: {
+                name: '谷歌',
+                url: 'https://www.google.com/search?q={query}',
+                description: '全球最大的搜索引擎'
+            },
+            sogou: {
+                name: '搜狗',
+                url: 'https://www.sogou.com/web?query={query}',
+                description: '搜狗搜索引擎'
+            },
+            '360': {
+                name: '360搜索',
+                url: 'https://www.so.com/s?q={query}',
+                description: '360安全搜索引擎'
+            },
+            mock: {
+                name: '模拟搜索',
+                url: '',
+                description: '仅用于演示，使用模拟数据'
+            }
+        };
+        
+        // 模拟的已知安全和不安全网站数据库
+        const safeDomains = [
+            'baidu.com', 'qq.com', 'taobao.com', 'tmall.com', 'jd.com',
+            'google.com', 'youtube.com', 'twitter.com', 'facebook.com', 'instagram.com',
+            'weibo.com', 'zhihu.com', 'bilibili.com', 'douyin.com', 'xiaohongshu.com',
+            'amazon.com', 'ebay.com', 'wikipedia.org', 'github.com', 'stackoverflow.com',
+            'microsoft.com', 'apple.com', 'netflix.com', 'spotify.com', 'linkedin.com',
+            // 远程控制软件
+            'todesk.com', 'teamviewer.com', 'anydesk.com', 'rustdesk.com',
+            'sunlogin.com', '向日葵远程控制', 'qq.com/tencent',
+            // 办公软件
+            'office.com', 'wps.cn', 'zoom.us', 'dingtalk.com', 'feishu.cn',
+            // 开发工具
+            'jetbrains.com', 'visualstudio.com', 'code.visualstudio.com',
+            'eclipse.org', 'netbeans.org',
+            // 安全软件
+            '360.cn', 'kaspersky.com', 'norton.com', 'mcafee.com',
+            'avast.com', 'avg.com', 'eset.com'
+        ];
+        
+        const phishingDomains = [
+            // 银行金融类钓鱼网站
+            '10086-cn.com', 'alibaba-login.com', 'taobao-check.com', 'icbc-login.com',
+            'ccb-secure.com', 'paypal-verification.com', 'amazon-verify.com',
+            'apple-id-verify.com', 'google-secure-login.com', 'facebook-login-check.com',
+            'bank-of-china-secure.com', 'icbc-secure-login.com', 'taobao-account-verification.com',
+            'ccb-secure-verify.com', 'abc-login-secure.com', 'boc-verify.com',
+            
+            // 远程控制软件钓鱼网站
+            'todesk-verify-secure.com', 'todesk-login-secure.com', 'todesk-account-verify.com',
+            'teamviewer-verify.com', 'teamviewer-login-secure.com',
+            'anydesk-verify-secure.com', 'sunlogin-verify.com',
+            
+            // 社交软件钓鱼网站
+            'weixin-verify-secure.com', 'qq-verify-login.com', 'weibo-verify.com',
+            
+            // 电商钓鱼网站
+            'jd-verify-secure.com', 'pinduoduo-verify.com', 'tmall-verify-login.com',
+            
+            // 办公软件钓鱼网站
+            'office-verify-secure.com', 'wps-verify-login.com',
+            'dingtalk-verify.com', 'feishu-verify-secure.com',
+            'zoom-verify-login.com', 'zoom-meeting-verify.com',
+            
+            // 破解版、免费下载类（通常带有恶意软件）
+            'free-remote-control-crack.com', 'crack-software-download.com',
+            'free-activation-key.com', 'serial-key-generator.com',
+            'patched-software-download.com', 'hacked-apps.com'
+        ];
+        
+        // 模拟的搜索结果数据 - 包含常见软件和网站的官方链接
+        const mockSearchResults = {
+            // 搜索引擎
+            '百度': [
+                { title: '百度一下，你就知道', url: 'https://www.baidu.com', description: '全球最大的中文搜索引擎，致力于让网民更便捷地获取信息，找到所求。', clicks: 15000000000, official: true },
+                { title: '百度百科', url: 'https://baike.baidu.com', description: '全球最大的中文百科全书，内容开放、自由的网络百科全书。', clicks: 5000000000, official: true },
+                { title: '百度贴吧', url: 'https://tieba.baidu.com', description: '全球最大的中文社区，兴趣相同的人聚集在这里，分享彼此的精彩。', clicks: 3000000000, official: true },
+                { title: '百度知道', url: 'https://zhidao.baidu.com', description: '全球最大的中文互动问答平台，有问题，搜一搜。', clicks: 4000000000, official: true }
+            ],
+            '谷歌': [
+                { title: 'Google', url: 'https://www.google.com', description: '全球最大的搜索引擎，提供网页、图片、视频等多种搜索服务。', clicks: 20000000000, official: true },
+                { title: 'Google Chrome', url: 'https://www.google.com/chrome', description: 'Google Chrome 浏览器，快速、安全的网络浏览器。', clicks: 5000000000, official: true },
+                { title: 'Gmail', url: 'https://mail.google.com', description: 'Gmail 是 Google 推出的免费电子邮件服务。', clicks: 3000000000, official: true },
+                { title: 'Google Drive', url: 'https://drive.google.com', description: 'Google Drive 是 Google 提供的云存储服务。', clicks: 2000000000, official: true }
+            ],
+            '必应': [
+                { title: 'Bing', url: 'https://cn.bing.com', description: '微软必应搜索引擎，提供网页、图片、视频等多种搜索服务。', clicks: 8000000000, official: true },
+                { title: 'Microsoft Rewards', url: 'https://account.microsoft.com/rewards', description: '使用 Microsoft Rewards 获得奖励，搜索、购物、玩游戏都能赚积分。', clicks: 500000000, official: true }
+            ],
+            
+            // 远程控制软件
+            'todesk': [
+                { title: 'ToDesk 远程控制 - 免费好用的远程办公软件', url: 'https://www.todesk.com', description: 'ToDesk是一款免费的远程控制软件，支持跨平台远程办公、远程协助、文件传输等功能。', clicks: 500000000, official: true },
+                { title: 'ToDesk 下载中心', url: 'https://www.todesk.com/download', description: '下载最新版本的ToDesk远程控制软件，支持Windows、Mac、Android、iOS等多个平台。', clicks: 300000000, official: true },
+                { title: 'ToDesk 帮助中心', url: 'https://help.todesk.com', description: 'ToDesk官方帮助中心，提供详细的使用教程和常见问题解答。', clicks: 100000000, official: true },
+                { title: '【警惕】ToDesk 登录验证 - 请立即验证', url: 'http://www.todesk-verify-secure.com/login', description: '为了您的账户安全，请立即验证您的ToDesk账户信息。', clicks: 500000, official: false }
+            ],
+            'ToDesk': [
+                { title: 'ToDesk 远程控制 - 免费好用的远程办公软件', url: 'https://www.todesk.com', description: 'ToDesk是一款免费的远程控制软件，支持跨平台远程办公、远程协助、文件传输等功能。', clicks: 500000000, official: true },
+                { title: 'ToDesk 下载中心', url: 'https://www.todesk.com/download', description: '下载最新版本的ToDesk远程控制软件，支持Windows、Mac、Android、iOS等多个平台。', clicks: 300000000, official: true }
+            ],
+            '远程控制': [
+                { title: 'ToDesk 远程控制 - 免费好用的远程办公软件', url: 'https://www.todesk.com', description: 'ToDesk是一款免费的远程控制软件，支持跨平台远程办公、远程协助、文件传输等功能。', clicks: 500000000, official: true },
+                { title: 'TeamViewer - 远程连接、远程桌面和在线协作', url: 'https://www.teamviewer.com', description: 'TeamViewer是全球领先的远程连接和协作解决方案提供商。', clicks: 2000000000, official: true },
+                { title: 'AnyDesk - 快速安全的远程桌面软件', url: 'https://anydesk.com', description: 'AnyDesk提供快速、安全的远程桌面连接，支持跨平台使用。', clicks: 800000000, official: true },
+                { title: '向日葵远程控制 - 贝锐科技', url: 'https://sunlogin.oray.com', description: '向日葵远程控制是贝锐科技推出的专业远程办公和远程协助软件。', clicks: 600000000, official: true },
+                { title: '【风险】免费远程控制软件下载 - 破解版', url: 'http://www.free-remote-control-crack.com/download', description: '免费下载远程控制软件破解版，无需注册码，永久免费使用。', clicks: 100000, official: false }
+            ],
+            'TeamViewer': [
+                { title: 'TeamViewer - 远程连接、远程桌面和在线协作', url: 'https://www.teamviewer.com', description: 'TeamViewer是全球领先的远程连接和协作解决方案提供商。', clicks: 2000000000, official: true },
+                { title: 'TeamViewer 下载', url: 'https://www.teamviewer.com/download', description: '下载最新版本的TeamViewer远程控制软件。', clicks: 1000000000, official: true }
+            ],
+            '向日葵': [
+                { title: '向日葵远程控制 - 贝锐科技', url: 'https://sunlogin.oray.com', description: '向日葵远程控制是贝锐科技推出的专业远程办公和远程协助软件。', clicks: 600000000, official: true },
+                { title: '向日葵下载', url: 'https://sunlogin.oray.com/download', description: '下载向日葵远程控制软件，支持Windows、Mac、Linux、Android、iOS等平台。', clicks: 300000000, official: true }
+            ],
+            
+            // 电商平台
+            '淘宝': [
+                { title: '淘宝网 - 淘！我喜欢', url: 'https://www.taobao.com', description: '亚洲最大、最安全的网上交易平台，提供各类服饰、美容、家居、数码、话费/点卡充值等优质商品。', clicks: 8000000000, official: true },
+                { title: '天猫 - 理想生活上天猫', url: 'https://www.tmall.com', description: '天猫是阿里巴巴集团旗下的B2C电子商务平台，为消费者提供优质的品牌商品和服务。', clicks: 5000000000, official: true },
+                { title: '淘宝登录', url: 'https://login.taobao.com', description: '淘宝会员登录，安全便捷的登录方式，保护您的账户安全。', clicks: 2000000000, official: true },
+                { title: '【警惕】淘宝网 - 账户异常，请立即验证', url: 'http://www.taobao-verify-secure.com/login', description: '您的淘宝账户存在异常，请立即登录验证您的身份信息。', clicks: 800000, official: false }
+            ],
+            '京东': [
+                { title: '京东(JD.COM)-正品低价、品质保障、配送及时、轻松购物', url: 'https://www.jd.com', description: '京东是中国最大的自营式电商企业，在线销售家电、数码通讯、电脑、家居百货等。', clicks: 6000000000, official: true },
+                { title: '京东商城', url: 'https://www.jd.com', description: '京东商城，专业的综合网上购物商城，销售家电、数码通讯、电脑、家居百货等。', clicks: 3000000000, official: true }
+            ],
+            '拼多多': [
+                { title: '拼多多 - 新电商开创者', url: 'https://www.pinduoduo.com', description: '拼多多是国内主流的手机购物APP，成立于2015年9月，用户通过发起和朋友、家人、邻居等的拼团，可以以更低的价格，拼团购买优质商品。', clicks: 4000000000, official: true },
+                { title: '拼多多下载', url: 'https://www.pinduoduo.com/download', description: '下载拼多多APP，享受更多优惠和便捷购物体验。', clicks: 2000000000, official: true }
+            ],
+            
+            // 银行金融
+            '银行': [
+                { title: '中国工商银行 - ICBC', url: 'https://www.icbc.com.cn', description: '中国工商银行全球官方网站，提供个人金融、企业金融、金融市场、电子银行等服务。', clicks: 5000000000, official: true },
+                { title: '中国建设银行', url: 'https://www.ccb.com', description: '中国建设银行官方网站，提供个人银行、企业银行、信用卡、贷款等多元化金融服务。', clicks: 3000000000, official: true },
+                { title: '中国银行', url: 'https://www.boc.cn', description: '中国银行是中国国际化和多元化程度最高的银行，为客户提供全面的金融服务。', clicks: 2000000000, official: true },
+                { title: '中国工商银行 - 登录中心', url: 'http://www.10086-cn.com/icbc-login', description: '中国工商银行安全登录中心，请输入您的账号和密码进行登录。', clicks: 5000000, official: false },
+                { title: '【风险】建设银行 - 安全验证', url: 'http://www.ccb-secure-verify.com/login', description: '为了您的账户安全，请立即进行安全验证。', clicks: 300000, official: false }
+            ],
+            '工商银行': [
+                { title: '中国工商银行 - ICBC', url: 'https://www.icbc.com.cn', description: '中国工商银行全球官方网站，提供个人金融、企业金融、金融市场、电子银行等服务。', clicks: 5000000000, official: true },
+                { title: '个人网上银行', url: 'https://mybank.icbc.com.cn', description: '中国工商银行个人网上银行，安全便捷的在线银行服务。', clicks: 2000000000, official: true }
+            ],
+            '建设银行': [
+                { title: '中国建设银行', url: 'https://www.ccb.com', description: '中国建设银行官方网站，提供个人银行、企业银行、信用卡、贷款等多元化金融服务。', clicks: 3000000000, official: true },
+                { title: '个人网上银行', url: 'https://ibsbjstar.ccb.com.cn', description: '中国建设银行个人网上银行，安全便捷的在线银行服务。', clicks: 1500000000, official: true }
+            ],
+            
+            // 社交平台
+            '微信': [
+                { title: '微信, 是一个生活方式', url: 'https://weixin.qq.com', description: '微信是腾讯公司推出的即时通讯软件，支持多种通讯方式。', clicks: 10000000000, official: true },
+                { title: '微信下载', url: 'https://weixin.qq.com/download', description: '下载最新版本的微信，支持iOS、Android、Windows、Mac等平台。', clicks: 5000000000, official: true },
+                { title: '微信公众平台', url: 'https://mp.weixin.qq.com', description: '微信公众平台，让创造价值的人获得更好的回报。', clicks: 3000000000, official: true }
+            ],
+            'QQ': [
+                { title: '腾讯QQ', url: 'https://im.qq.com', description: '腾讯QQ是深圳市腾讯计算机系统有限公司开发的即时通讯软件。', clicks: 8000000000, official: true },
+                { title: 'QQ下载', url: 'https://im.qq.com/download', description: '下载最新版本的QQ，支持多种平台。', clicks: 4000000000, official: true }
+            ],
+            '微博': [
+                { title: '微博', url: 'https://weibo.com', description: '微博是一个基于用户关系信息分享、传播以及获取的平台。', clicks: 5000000000, official: true },
+                { title: '微博热搜榜', url: 'https://s.weibo.com/top/summary', description: '实时了解微博热门话题和热搜内容。', clicks: 2000000000, official: true }
+            ],
+            
+            // 视频娱乐
+            '抖音': [
+                { title: '抖音', url: 'https://www.douyin.com', description: '抖音是一个音乐创意短视频社交软件，专注年轻人音乐短视频社区。', clicks: 6000000000, official: true },
+                { title: '抖音下载', url: 'https://www.douyin.com/download', description: '下载抖音APP，记录美好生活。', clicks: 3000000000, official: true }
+            ],
+            'B站': [
+                { title: '哔哩哔哩 (゜-゜)つロ 干杯~-bilibili', url: 'https://www.bilibili.com', description: '哔哩哔哩是国内知名的视频弹幕网站，也被称为B站。', clicks: 4000000000, official: true },
+                { title: 'B站下载', url: 'https://app.bilibili.com', description: '下载哔哩哔哩APP，享受更多精彩内容。', clicks: 2000000000, official: true }
+            ],
+            '爱奇艺': [
+                { title: '爱奇艺', url: 'https://www.iqiyi.com', description: '爱奇艺是国内领先的在线视频平台，提供海量高清视频内容。', clicks: 3000000000, official: true },
+                { title: '爱奇艺VIP', url: 'https://vip.iqiyi.com', description: '开通爱奇艺VIP会员，享受更多独家内容和特权。', clicks: 1500000000, official: true }
+            ],
+            '优酷': [
+                { title: '优酷', url: 'https://www.youku.com', description: '优酷是中国知名的视频分享平台，提供电视剧、电影、综艺、动漫等内容。', clicks: 2500000000, official: true },
+                { title: '优酷VIP', url: 'https://vip.youku.com', description: '开通优酷VIP会员，享受更多独家内容和特权。', clicks: 1200000000, official: true }
+            ],
+            
+            // 办公软件
+            'Office': [
+                { title: 'Microsoft Office', url: 'https://www.office.com', description: 'Microsoft Office是微软公司开发的办公软件套装。', clicks: 5000000000, official: true },
+                { title: '下载 Office', url: 'https://www.microsoft.com/zh-cn/microsoft-365/download-office', description: '下载最新版本的Microsoft Office办公软件。', clicks: 2000000000, official: true }
+            ],
+            'WPS': [
+                { title: 'WPS Office', url: 'https://www.wps.cn', description: 'WPS Office是金山软件股份有限公司自主研发的办公软件套装。', clicks: 3000000000, official: true },
+                { title: 'WPS Office 下载', url: 'https://www.wps.cn/download', description: '下载WPS Office办公软件，支持Windows、Mac、Linux、Android、iOS等平台。', clicks: 1500000000, official: true }
+            ],
+            '钉钉': [
+                { title: '钉钉', url: 'https://www.dingtalk.com', description: '钉钉是阿里巴巴集团专为中国企业打造的免费沟通和协同的多端平台。', clicks: 2000000000, official: true },
+                { title: '钉钉下载', url: 'https://www.dingtalk.com/download', description: '下载钉钉，支持多种平台，让沟通更高效。', clicks: 1000000000, official: true }
+            ],
+            '飞书': [
+                { title: '飞书', url: 'https://www.feishu.cn', description: '飞书是字节跳动推出的一站式协作平台，将即时沟通、日历、音视频会议、云文档、云盘、工作台等功能整合在一起。', clicks: 1500000000, official: true },
+                { title: '飞书下载', url: 'https://www.feishu.cn/download', description: '下载飞书，享受高效协作体验。', clicks: 800000000, official: true }
+            ],
+            'Zoom': [
+                { title: 'Zoom Video Communications', url: 'https://zoom.us', description: 'Zoom是一家提供视频会议服务的科技公司，提供高质量的视频会议解决方案。', clicks: 4000000000, official: true },
+                { title: 'Zoom 下载', url: 'https://zoom.us/download', description: '下载Zoom客户端，支持多种平台。', clicks: 2000000000, official: true }
+            ],
+            
+            // 开发工具
+            'VS Code': [
+                { title: 'Visual Studio Code - Code Editing. Redefined.', url: 'https://code.visualstudio.com', description: 'Visual Studio Code是微软推出的免费开源代码编辑器。', clicks: 3000000000, official: true },
+                { title: '下载 Visual Studio Code', url: 'https://code.visualstudio.com/download', description: '下载最新版本的Visual Studio Code代码编辑器。', clicks: 1500000000, official: true }
+            ],
+            'Visual Studio': [
+                { title: 'Visual Studio: IDE and Code Editor for Software Developers', url: 'https://visualstudio.microsoft.com', description: 'Visual Studio是微软推出的集成开发环境（IDE）。', clicks: 2500000000, official: true },
+                { title: '下载 Visual Studio', url: 'https://visualstudio.microsoft.com/downloads', description: '下载Visual Studio，支持多种编程语言和平台。', clicks: 1200000000, official: true }
+            ],
+            'IntelliJ IDEA': [
+                { title: 'IntelliJ IDEA: The Most Intelligent Java IDE by JetBrains', url: 'https://www.jetbrains.com/idea', description: 'IntelliJ IDEA是JetBrains公司开发的Java集成开发环境。', clicks: 1500000000, official: true },
+                { title: '下载 IntelliJ IDEA', url: 'https://www.jetbrains.com/idea/download', description: '下载IntelliJ IDEA，支持Windows、Mac、Linux等平台。', clicks: 800000000, official: true }
+            ],
+            'PyCharm': [
+                { title: 'PyCharm: the Python IDE for Professional Developers by JetBrains', url: 'https://www.jetbrains.com/pycharm', description: 'PyCharm是JetBrains公司开发的Python集成开发环境。', clicks: 1200000000, official: true },
+                { title: '下载 PyCharm', url: 'https://www.jetbrains.com/pycharm/download', description: '下载PyCharm，支持Windows、Mac、Linux等平台。', clicks: 600000000, official: true }
+            ],
+            'Git': [
+                { title: 'Git', url: 'https://git-scm.com', description: 'Git是一个开源的分布式版本控制系统，用于敏捷高效地处理任何或小或大的项目。', clicks: 2000000000, official: true },
+                { title: 'Git 下载', url: 'https://git-scm.com/downloads', description: '下载Git，支持Windows、Mac、Linux等平台。', clicks: 1000000000, official: true }
+            ],
+            'GitHub': [
+                { title: 'GitHub: Let\'s build from here', url: 'https://github.com', description: 'GitHub是全球最大的代码托管平台，支持Git版本控制。', clicks: 5000000000, official: true },
+                { title: 'GitHub Desktop', url: 'https://desktop.github.com', description: 'GitHub Desktop是GitHub官方推出的桌面客户端。', clicks: 800000000, official: true }
+            ],
+            
+            // 安全软件
+            '360': [
+                { title: '360官网', url: 'https://www.360.cn', description: '360是中国知名的互联网安全公司，提供安全软件和互联网服务。', clicks: 4000000000, official: true },
+                { title: '360安全卫士', url: 'https://www.360.cn/weishi', description: '360安全卫士是国内领先的网络安全软件。', clicks: 2000000000, official: true },
+                { title: '360杀毒', url: 'https://sd.360.cn', description: '360杀毒是360推出的免费杀毒软件。', clicks: 1500000000, official: true }
+            ],
+            '腾讯电脑管家': [
+                { title: '腾讯电脑管家官网', url: 'https://guanjia.qq.com', description: '腾讯电脑管家是腾讯公司推出的免费安全软件。', clicks: 3000000000, official: true },
+                { title: '腾讯电脑管家下载', url: 'https://guanjia.qq.com/download', description: '下载最新版本的腾讯电脑管家。', clicks: 1500000000, official: true }
+            ],
+            '金山毒霸': [
+                { title: '金山毒霸官网', url: 'https://www.duba.com', description: '金山毒霸是金山软件开发的杀毒软件。', clicks: 2000000000, official: true },
+                { title: '金山毒霸下载', url: 'https://www.duba.com/download', description: '下载最新版本的金山毒霸。', clicks: 1000000000, official: true }
+            ],
+            
+            // 教育学习
+            '知乎': [
+                { title: '知乎 - 有问题，就会有答案', url: 'https://www.zhihu.com', description: '知乎是网络问答社区，连接各行各业的用户。', clicks: 3000000000, official: true },
+                { title: '知乎下载', url: 'https://www.zhihu.com/app', description: '下载知乎APP，随时随地获取知识。', clicks: 1500000000, official: true }
+            ],
+            '小红书': [
+                { title: '小红书', url: 'https://www.xiaohongshu.com', description: '小红书是年轻人的生活方式平台和消费决策入口。', clicks: 2500000000, official: true },
+                { title: '小红书下载', url: 'https://www.xiaohongshu.com/app', description: '下载小红书APP，发现更多精彩内容。', clicks: 1200000000, official: true }
+            ],
+            '百度文库': [
+                { title: '百度文库', url: 'https://wenku.baidu.com', description: '百度文库是百度发布的供网友在线分享文档的平台。', clicks: 2000000000, official: true },
+                { title: '百度文库下载', url: 'https://wenku.baidu.com/app', description: '下载百度文库APP，随时随地阅读文档。', clicks: 1000000000, official: true }
+            ],
+            '豆包': [
+                { title: '豆包', url: 'https://www.doubao.com', description: '豆包是字节跳动推出的人工智能助手。', clicks: 1500000000, official: true },
+                { title: '豆包下载', url: 'https://www.doubao.com/download', description: '下载豆包APP，体验智能对话。', clicks: 800000000, official: true }
+            ],
+            '文心一言': [
+                { title: '文心一言', url: 'https://yiyan.baidu.com', description: '文心一言是百度公司推出的人工智能大语言模型。', clicks: 1200000000, official: true },
+                { title: '文心一言下载', url: 'https://yiyan.baidu.com/app', description: '下载文心一言APP，体验智能对话。', clicks: 600000000, official: true }
+            ],
+            'ChatGPT': [
+                { title: 'ChatGPT | OpenAI', url: 'https://chat.openai.com', description: 'ChatGPT是OpenAI开发的人工智能聊天机器人。', clicks: 5000000000, official: true },
+                { title: 'OpenAI', url: 'https://openai.com', description: 'OpenAI是人工智能研究公司，致力于开发安全的通用人工智能。', clicks: 2000000000, official: true }
+            ],
+            
+            // 生活服务
+            '美团': [
+                { title: '美团', url: 'https://www.meituan.com', description: '美团是中国领先的生活服务电子商务平台。', clicks: 4000000000, official: true },
+                { title: '美团外卖', url: 'https://waimai.meituan.com', description: '美团外卖是美团旗下的在线外卖订餐平台。', clicks: 2000000000, official: true },
+                { title: '美团下载', url: 'https://www.meituan.com/app', description: '下载美团APP，享受更多优惠和便捷服务。', clicks: 1500000000, official: true }
+            ],
+            '饿了么': [
+                { title: '饿了么', url: 'https://www.ele.me', description: '饿了么是中国知名的在线外卖订餐平台。', clicks: 3000000000, official: true },
+                { title: '饿了么下载', url: 'https://www.ele.me/app', description: '下载饿了么APP，享受美食外卖服务。', clicks: 1500000000, official: true }
+            ],
+            '携程': [
+                { title: '携程旅行网', url: 'https://www.ctrip.com', description: '携程是中国领先的在线旅游服务公司。', clicks: 2500000000, official: true },
+                { title: '携程下载', url: 'https://www.ctrip.com/app', description: '下载携程APP，轻松预订机票、酒店、旅游产品。', clicks: 1200000000, official: true }
+            ],
+            '去哪儿': [
+                { title: '去哪儿', url: 'https://www.qunar.com', description: '去哪儿是中国领先的在线旅游平台。', clicks: 2000000000, official: true },
+                { title: '去哪儿下载', url: 'https://www.qunar.com/app', description: '下载去哪儿APP，轻松预订机票、酒店。', clicks: 1000000000, official: true }
+            ],
+            
+            // 汽车交通
+            '滴滴': [
+                { title: '滴滴出行', url: 'https://www.didi.com', description: '滴滴出行是中国知名的移动出行平台。', clicks: 3000000000, official: true },
+                { title: '滴滴下载', url: 'https://www.didi.com/app', description: '下载滴滴出行APP，轻松叫车。', clicks: 1500000000, official: true }
+            ],
+            '高德地图': [
+                { title: '高德地图', url: 'https://mobile.amap.com', description: '高德地图是中国领先的数字地图、导航和位置服务解决方案提供商。', clicks: 2500000000, official: true },
+                { title: '高德地图下载', url: 'https://mobile.amap.com/download', description: '下载高德地图APP，享受精准导航服务。', clicks: 1200000000, official: true }
+            ],
+            '百度地图': [
+                { title: '百度地图', url: 'https://map.baidu.com', description: '百度地图是百度提供的电子地图服务。', clicks: 2000000000, official: true },
+                { title: '百度地图下载', url: 'https://map.baidu.com/app', description: '下载百度地图APP，享受精准导航服务。', clicks: 1000000000, official: true }
+            ],
+            
+            // 新闻资讯
+            '今日头条': [
+                { title: '今日头条', url: 'https://www.toutiao.com', description: '今日头条是字节跳动推出的个性化资讯推荐平台。', clicks: 3000000000, official: true },
+                { title: '今日头条下载', url: 'https://www.toutiao.com/app', description: '下载今日头条APP，获取个性化资讯。', clicks: 1500000000, official: true }
+            ],
+            '腾讯新闻': [
+                { title: '腾讯新闻', url: 'https://news.qq.com', description: '腾讯新闻是腾讯公司推出的新闻资讯平台。', clicks: 2500000000, official: true },
+                { title: '腾讯新闻下载', url: 'https://news.qq.com/app', description: '下载腾讯新闻APP，获取最新资讯。', clicks: 1200000000, official: true }
+            ],
+            '网易新闻': [
+                { title: '网易新闻', url: 'https://news.163.com', description: '网易新闻是网易公司推出的新闻资讯平台。', clicks: 2000000000, official: true },
+                { title: '网易新闻下载', url: 'https://news.163.com/app', description: '下载网易新闻APP，获取最新资讯。', clicks: 1000000000, official: true }
+            ]
+        };
+        
+        // 默认搜索结果
+        const defaultResults = [
+            { title: '搜索结果示例 - 官方网站', url: 'https://www.example.com', description: '这是一个官方网站示例，提供详细的产品介绍和服务信息。', clicks: 1000000000, official: true },
+            { title: '知名企业官方页面', url: 'https://www.company-official.com', description: '知名企业的官方网站，展示公司产品、服务和联系方式。', clicks: 500000000, official: true },
+            { title: '教育机构网站', url: 'https://www.education-institution.edu', description: '教育机构的官方网站，提供课程信息、招生信息等。', clicks: 300000000, official: true },
+            { title: '可疑网站 - 谨慎访问', url: 'http://www.suspicious-site-phishing.com/login', description: '此网站可能存在安全风险，请谨慎访问。', clicks: 100000, official: false }
+        ];
+        
+        // 获取域名
+        function getDomain(url) {
+            try {
+                const urlObj = new URL(url);
+                let domain = urlObj.hostname;
+                // 移除www.前缀
+                if (domain.startsWith('www.')) {
+                    domain = domain.substring(4);
+                }
+                return domain;
+            } catch (e) {
+                return url;
+            }
+        }
+        
+        // 检查网站安全性
+        function checkSiteSafety(url) {
+            const domain = getDomain(url);
+            
+            // 检查是否为钓鱼网站
+            for (const phishingDomain of phishingDomains) {
+                if (domain.includes(phishingDomain) || phishingDomain.includes(domain)) {
+                    return {
+                        isSafe: false,
+                        isPhishing: true,
+                        message: '⚠️ 高风险：此网站可能是钓鱼网站，请勿输入任何个人信息或密码！'
+                    };
+                }
+            }
+            
+            // 检查是否为已知安全域名
+            for (const safeDomain of safeDomains) {
+                if (domain === safeDomain || domain.endsWith('.' + safeDomain)) {
+                    return {
+                        isSafe: true,
+                        isPhishing: false,
+                        message: '✅ 安全：此网站为已知安全的官方网站。'
+                    };
+                }
+            }
+            
+            // 检查是否为HTTPS
+            if (url.startsWith('https://')) {
+                return {
+                    isSafe: true,
+                    isPhishing: false,
+                    message: '🔒 基本安全：此网站使用HTTPS加密，但请核实网站真实性。'
+                };
+            }
+            
+            // 默认情况
+            return {
+                isSafe: false,
+                isPhishing: false,
+                message: '⚠️ 未知风险：此网站安全性未知，请谨慎访问。'
+            };
+        }
+        
+        // 格式化点击量
+        function formatClicks(clicks) {
+            if (clicks >= 1000000000) {
+                return (clicks / 1000000000).toFixed(1) + ' 十亿';
+            } else if (clicks >= 1000000) {
+                return (clicks / 1000000).toFixed(1) + ' 百万';
+            } else if (clicks >= 1000) {
+                return (clicks / 1000).toFixed(1) + ' 千';
+            } else {
+                return clicks + ' 次';
+            }
+        }
+        
+        // 搜索功能
+        function performSearch() {
+            const searchTerm = document.getElementById('searchInput').value.trim();
+            if (!searchTerm) {
+                alert('请输入搜索关键词');
+                return;
+            }
+            
+            // 获取选择的搜索引擎
+            const selectedEngine = document.getElementById('searchEngine').value;
+            const engine = searchEngines[selectedEngine];
+            
+            if (selectedEngine === 'mock') {
+                // 模拟搜索
+                document.getElementById('searchResults').innerHTML = '';
+                document.getElementById('loadingState').classList.remove('hidden');
+                
+                setTimeout(() => {
+                    document.getElementById('loadingState').classList.add('hidden');
+                    displaySearchResults(searchTerm);
+                }, 1500);
+            } else {
+                // 真实搜索引擎 - 直接跳转
+                const searchUrl = engine.url.replace('{query}', encodeURIComponent(searchTerm));
+                
+                // 显示跳转提示
+                const resultsContainer = document.getElementById('searchResults');
+                resultsContainer.innerHTML = `
+                    <div class="bg-white rounded-xl shadow-lg p-8 text-center fade-in">
+                        <div class="inline-block mb-4">
+                            <div class="loading-spinner mx-auto"></div>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-700 mb-2">正在跳转到 ${engine.name}...</h3>
+                        <p class="text-gray-500">正在为您在 ${engine.name} 搜索 "${searchTerm}"</p>
+                        <p class="text-sm text-gray-400 mt-2">如果页面没有自动跳转，请点击下方按钮</p>
+                        <a href="${searchUrl}" target="_blank" rel="noopener noreferrer" 
+                           class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-6 rounded-lg transition-colors mt-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z" />
+                                <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z" />
+                            </svg>
+                            <span>立即前往 ${engine.name} 搜索结果</span>
+                        </a>
+                    </div>
+                `;
+                
+                // 自动跳转
+                setTimeout(() => {
+                    window.open(searchUrl, '_blank');
+                }, 1500);
+            }
+        }
+        
+        // 计算关键词匹配分数
+        function calculateMatchScore(searchTerm, resultTitle, resultDescription, resultUrl) {
+            let score = 0;
+            const lowerSearchTerm = searchTerm.toLowerCase();
+            const lowerTitle = resultTitle.toLowerCase();
+            const lowerDescription = resultDescription.toLowerCase();
+            const lowerUrl = resultUrl.toLowerCase();
+            
+            // 完全匹配标题
+            if (lowerTitle.includes(lowerSearchTerm)) {
+                score += 50;
+            }
+            
+            // 完全匹配URL
+            if (lowerUrl.includes(lowerSearchTerm.replace(/\s/g, ''))) {
+                score += 40;
+            }
+            
+            // 完全匹配描述
+            if (lowerDescription.includes(lowerSearchTerm)) {
+                score += 20;
+            }
+            
+            // 部分匹配
+            const searchWords = lowerSearchTerm.split(/\s+/);
+            searchWords.forEach(word => {
+                if (word.length > 1) {
+                    if (lowerTitle.includes(word)) score += 10;
+                    if (lowerDescription.includes(word)) score += 5;
+                    if (lowerUrl.includes(word)) score += 8;
+                }
+            });
+            
+            return score;
+        }
+        
+        // 智能搜索 - 查找所有匹配的结果
+        function smartSearch(searchTerm) {
+            let allResults = [];
+            const lowerSearchTerm = searchTerm.toLowerCase();
+            
+            // 1. 首先尝试精确匹配数据库中的键
+            for (const [key, value] of Object.entries(mockSearchResults)) {
+                if (lowerSearchTerm.includes(key.toLowerCase()) || key.toLowerCase().includes(lowerSearchTerm)) {
+                    // 为这些结果添加匹配分数
+                    value.forEach(result => {
+                        const score = calculateMatchScore(searchTerm, result.title, result.description, result.url);
+                        allResults.push({
+                            ...result,
+                            matchScore: score + 100 // 精确匹配的结果加分
+                        });
+                    });
+                }
+            }
+            
+            // 2. 如果没有找到精确匹配，搜索所有数据库中的结果
+            if (allResults.length === 0) {
+                for (const [key, value] of Object.entries(mockSearchResults)) {
+                    value.forEach(result => {
+                        const score = calculateMatchScore(searchTerm, result.title, result.description, result.url);
+                        if (score > 0) {
+                            allResults.push({
+                                ...result,
+                                matchScore: score
+                            });
+                        }
+                    });
+                }
+            }
+            
+            // 3. 如果仍然没有找到结果，使用默认结果
+            if (allResults.length === 0) {
+                allResults = defaultResults.map(result => ({
+                    ...result,
+                    matchScore: calculateMatchScore(searchTerm, result.title, result.description, result.url)
+                }));
+            }
+            
+            // 4. 去重（根据URL去重）
+            const uniqueResults = [];
+            const seenUrls = new Set();
+            
+            allResults.forEach(result => {
+                if (!seenUrls.has(result.url)) {
+                    seenUrls.add(result.url);
+                    uniqueResults.push(result);
+                }
+            });
+            
+            // 5. 智能排序：
+            // - 首先按官方网站优先
+            // - 然后按安全级别（安全 > 未知 > 钓鱼）
+            // - 然后按匹配分数
+            // - 最后按点击量
+            uniqueResults.sort((a, b) => {
+                // 官方网站优先
+                if (a.official !== b.official) {
+                    return a.official ? -1 : 1;
+                }
+                
+                // 检查安全性
+                const safetyA = checkSiteSafety(a.url);
+                const safetyB = checkSiteSafety(b.url);
+                
+                // 安全级别排序：安全 > 未知 > 钓鱼
+                const getSafetyPriority = (safety) => {
+                    if (safety.isPhishing) return 3; // 最低优先级
+                    if (safety.isSafe) return 1; // 最高优先级
+                    return 2; // 未知风险
+                };
+                
+                const priorityA = getSafetyPriority(safetyA);
+                const priorityB = getSafetyPriority(safetyB);
+                
+                if (priorityA !== priorityB) {
+                    return priorityA - priorityB;
+                }
+                
+                // 匹配分数
+                if (a.matchScore !== b.matchScore) {
+                    return b.matchScore - a.matchScore;
+                }
+                
+                // 点击量
+                return b.clicks - a.clicks;
+            });
+            
+            return uniqueResults;
+        }
+        
+        // 显示搜索结果
+        function displaySearchResults(searchTerm) {
+            // 使用智能搜索
+            const results = smartSearch(searchTerm);
+            
+            // 获取安全级别设置
+            const securityLevel = document.querySelector('input[name="securityLevel"]:checked').value;
+            
+            // 根据安全级别过滤结果
+            let filteredResults = results;
+            if (securityLevel === 'high') {
+                // 高安全级别：只显示官方和安全网站
+                filteredResults = results.filter(result => {
+                    const safety = checkSiteSafety(result.url);
+                    return result.official && safety.isSafe;
+                });
+            } else if (securityLevel === 'medium') {
+                // 中等安全级别：过滤掉明显的钓鱼网站
+                filteredResults = results.filter(result => {
+                    const safety = checkSiteSafety(result.url);
+                    return !safety.isPhishing;
+                });
+            }
+            
+            // 显示搜索结果
+            const resultsContainer = document.getElementById('searchResults');
+            
+            if (filteredResults.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="bg-white rounded-xl shadow-lg p-8 text-center fade-in">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <h3 class="text-xl font-semibold text-gray-700 mb-2">未找到安全的搜索结果</h3>
+                        <p class="text-gray-500">根据当前安全级别设置，没有找到符合条件的搜索结果。请尝试降低安全级别或更换搜索关键词。</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 统计各类结果数量
+            const officialCount = filteredResults.filter(r => r.official).length;
+            const safeCount = filteredResults.filter(r => {
+                const safety = checkSiteSafety(r.url);
+                return safety.isSafe && !safety.isPhishing;
+            }).length;
+            const phishingCount = filteredResults.filter(r => {
+                const safety = checkSiteSafety(r.url);
+                return safety.isPhishing;
+            }).length;
+            
+            let resultsHTML = `
+                <div class="mb-6 bg-white rounded-xl shadow-lg p-6 fade-in">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-3">搜索结果</h2>
+                    <p class="text-gray-600 mb-3">为您找到 <span class="font-bold text-indigo-600">${filteredResults.length}</span> 个相关结果</p>
+                    
+                    <!-- 结果统计 -->
+                    <div class="flex flex-wrap gap-3 text-sm">
+                        ${officialCount > 0 ? `<span class="bg-green-100 text-green-800 px-3 py-1 rounded-full">✅ 官方网站: ${officialCount}个</span>` : ''}
+                        ${safeCount > 0 ? `<span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full">🔒 安全网站: ${safeCount}个</span>` : ''}
+                        ${phishingCount > 0 ? `<span class="bg-red-100 text-red-800 px-3 py-1 rounded-full">🚨 钓鱼网站: ${phishingCount}个</span>` : ''}
+                    </div>
+                    
+                    <p class="text-xs text-gray-500 mt-3">💡 提示：官方网站优先显示，钓鱼网站会被明显标识并放在最后</p>
+                </div>
+            `;
+            
+            filteredResults.forEach((result, index) => {
+                const safety = checkSiteSafety(result.url);
+                const domain = getDomain(result.url);
+                
+                // 确定安全状态样式
+                let safetyBadge = '';
+                let safetyClass = '';
+                let officialBadge = '';
+                
+                // 官方标识
+                if (result.official) {
+                    officialBadge = '<span class="badge bg-green-100 text-green-800 text-sm font-semibold px-3 py-1 rounded-full mr-2">🏛️ 官方认证</span>';
+                } else {
+                    officialBadge = '<span class="badge bg-gray-100 text-gray-600 text-sm font-semibold px-3 py-1 rounded-full mr-2">🏢 非官方</span>';
+                }
+                
+                // 安全标识
+                if (safety.isPhishing) {
+                    safetyBadge = '<span class="badge bg-red-100 text-red-800 text-sm font-semibold px-3 py-1 rounded-full animate-pulse">🚨 钓鱼网站 - 高风险</span>';
+                    safetyClass = 'border-4 border-red-400 bg-red-50';
+                } else if (safety.isSafe && result.official) {
+                    safetyBadge = '<span class="badge bg-green-100 text-green-800 text-sm font-semibold px-3 py-1 rounded-full">✅ 安全 - 官方网站</span>';
+                    safetyClass = 'border-2 border-green-300 bg-green-50';
+                } else if (safety.isSafe) {
+                    safetyBadge = '<span class="badge bg-blue-100 text-blue-800 text-sm font-semibold px-3 py-1 rounded-full">🔒 加密连接 - 基本安全</span>';
+                    safetyClass = 'border-2 border-blue-200';
+                } else {
+                    safetyBadge = '<span class="badge bg-yellow-100 text-yellow-800 text-sm font-semibold px-3 py-1 rounded-full">⚠️ 未知风险 - 请谨慎访问</span>';
+                    safetyClass = 'border-2 border-yellow-300 bg-yellow-50';
+                }
+                
+                // 延迟显示效果
+                const delay = index * 0.1;
+                
+                // 钓鱼网站特别警告
+                let phishingWarning = '';
+                if (safety.isPhishing) {
+                    phishingWarning = `
+                        <div class="mt-4 p-4 bg-red-100 border-2 border-red-400 rounded-lg">
+                            <div class="flex items-start gap-3">
+                                <span class="text-2xl">⚠️</span>
+                                <div>
+                                    <h4 class="font-bold text-red-800 text-lg">重要警告：此网站可能是钓鱼网站！</h4>
+                                    <p class="text-red-700 mt-1">钓鱼网站通常会伪装成官方网站，试图窃取您的个人信息、密码或财务信息。</p>
+                                    <p class="text-red-700 mt-2"><strong>强烈建议：</strong>不要在此网站输入任何个人信息或密码，立即关闭此页面。</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                resultsHTML += `
+                    <div class="result-card bg-white rounded-xl shadow-lg p-6 mb-6 ${safetyClass} fade-in" style="animation-delay: ${delay}s">
+                        <div class="flex flex-col md:flex-row md:items-start gap-4">
+                            <div class="flex-1">
+                                <!-- 标题和标识区域 -->
+                                <div class="flex flex-wrap items-center gap-3 mb-3">
+                                    <h3 class="text-xl font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+                                        <a href="${result.url}" target="_blank" rel="noopener noreferrer">${result.title}</a>
+                                    </h3>
+                                </div>
+                                
+                                <!-- 标识区域 -->
+                                <div class="flex flex-wrap items-center gap-2 mb-3">
+                                    ${officialBadge}
+                                    ${safetyBadge}
+                                </div>
+                                
+                                <!-- 点击量和域名 -->
+                                <div class="flex items-center gap-3 mb-3">
+                                    <span class="text-sm text-gray-500">📊 点击量: ${formatClicks(result.clicks)}</span>
+                                    <span class="text-sm text-gray-500 bg-gray-100 py-1 px-3 rounded-full">� ${domain}</span>
+                                </div>
+                                
+                                <!-- 描述 -->
+                                <p class="text-gray-700 mb-4">${result.description}</p>
+                                
+                                <!-- 直达链接按钮 -->
+                                <div class="flex items-center gap-3">
+                                    ${safety.isPhishing ? 
+                                        `<span class="inline-flex items-center gap-2 bg-red-500 text-white font-medium py-2 px-4 rounded-lg cursor-not-allowed opacity-70">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                                            </svg>
+                                            <span>此网站存在风险，已禁用直接访问</span>
+                                        </span>` :
+                                        `<a href="${result.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                                <path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z" />
+                                                <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z" />
+                                            </svg>
+                                            <span>直达链接</span>
+                                        </a>`
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 安全提示 -->
+                        <div class="mt-4 p-3 rounded-lg ${safety.isPhishing ? 'bg-red-100 border border-red-300' : safety.isSafe && result.official ? 'bg-green-100 border border-green-300' : 'bg-yellow-100 border border-yellow-300'}">
+                            <p class="text-sm ${safety.isPhishing ? 'text-red-800 font-semibold' : safety.isSafe && result.official ? 'text-green-800' : 'text-yellow-800'}">
+                                <strong>安全提示:</strong> ${safety.message}
+                            </p>
+                        </div>
+                        
+                        <!-- 钓鱼网站特别警告 -->
+                        ${phishingWarning}
+                    </div>
+                `;
+            });
+            
+            resultsContainer.innerHTML = resultsHTML;
+        }
+        
+        // 事件监听器
+        document.addEventListener('DOMContentLoaded', () => {
+            // 搜索按钮点击事件
+            document.getElementById('searchButton').addEventListener('click', performSearch);
+            
+            // 搜索输入框回车事件
+            document.getElementById('searchInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    performSearch();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
